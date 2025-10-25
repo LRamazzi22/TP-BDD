@@ -213,7 +213,7 @@ CREATE TABLE BASADOS_EN_DATOS.Dia (
 
 -- Tabla: Curso
 CREATE TABLE BASADOS_EN_DATOS.Curso (
-    id_codigo_curso INT IDENTITY(1,1) PRIMARY KEY,
+    codigo_curso BIGINT PRIMARY KEY,
     nombre NVARCHAR(100) NOT NULL,
     descripcion NVARCHAR(100),
     fecha_inicio DATE,
@@ -237,12 +237,10 @@ CREATE TABLE BASADOS_EN_DATOS.Curso (
 -- Tabla: Encuesta (Relación muchos a muchos entre Categoria y Pregunta)
 CREATE TABLE BASADOS_EN_DATOS.Encuesta (
     id_encuesta INT IDENTITY(1,1) PRIMARY KEY,
-    id_codigo_curso INT NOT NULL,
+    codigo_curso BIGINT NOT NULL,
     fecha_registro DATETIME2(6),
-    CONSTRAINT FK_Codigo_Curso FOREIGN KEY (id_codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(id_codigo_curso)
+    CONSTRAINT FK_Codigo_Curso FOREIGN KEY (codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(codigo_curso)
 );
-
--------------------------------------------------------------------------------------------------------
 
 -- Tabla intermedia entre pregunta y encuesta
 CREATE TABLE BASADOS_EN_DATOS.Pregunta_X_Encuesta (
@@ -272,19 +270,19 @@ CREATE TABLE BASADOS_EN_DATOS.Inscripcion (
     fecha_inscripcion DATE NOT NULL,
     fecha_respuesta DATE,
     estado NVARCHAR(20) NOT NULL,
-    id_codigo_curso INT NOT NULL,
+    codigo_curso BIGINT NOT NULL,
     CONSTRAINT FK_Inscripcion_Alumno FOREIGN KEY (legajo) REFERENCES BASADOS_EN_DATOS.Alumno(legajo),
-    CONSTRAINT FK_Inscripcion_Curso FOREIGN KEY (id_codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(id_codigo_curso),
+    CONSTRAINT FK_Inscripcion_Curso FOREIGN KEY (codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(codigo_curso),
 );
 
 -- Tabla: Final 
 CREATE TABLE BASADOS_EN_DATOS.Final (
     id_final INT IDENTITY(1,1) PRIMARY KEY,
-    id_codigo_curso INT NOT NULL,
+    codigo_curso BIGINT NOT NULL,
     fecha DATE NOT NULL,
     hora TIME,
     descripcion NVARCHAR(255),
-    CONSTRAINT FK_Final_Curso FOREIGN KEY (id_codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(id_codigo_curso)
+    CONSTRAINT FK_Final_Curso FOREIGN KEY (codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(codigo_curso)
 );
 
 -- Tabla: Inscripciones_Final
@@ -331,15 +329,15 @@ CREATE TABLE BASADOS_EN_DATOS.Evaluacion_Final (
 -- Tabla: Detalle (Detalle de la factura - Relación 1 a muchos con Factura)
 CREATE TABLE BASADOS_EN_DATOS.Detalle (
     id_detalle INT IDENTITY(1,1) PRIMARY KEY,
-    id_codigo_curso INT NOT NULL,
+    codigo_curso BIGINT NOT NULL,
     periodo_anio NVARCHAR(50),
     periodo_mes NVARCHAR(50),
-    CONSTRAINT FK_Detalle_Curso FOREIGN KEY (id_codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(id_codigo_curso)
+    CONSTRAINT FK_Detalle_Curso FOREIGN KEY (codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(codigo_curso)
 );
 
 -- Tabla: Factura (Cabecera de la factura)
 CREATE TABLE BASADOS_EN_DATOS.Factura (
-    nro_factura INT IDENTITY(1,1) PRIMARY KEY,
+    nro_factura BIGINT PRIMARY KEY,
     fecha_emision DATE NOT NULL,
     vencimiento DATE,
     legajo BIGINT NOT NULL,
@@ -352,7 +350,7 @@ CREATE TABLE BASADOS_EN_DATOS.Factura (
 -- Tabla: Pago (Cabecera del pago)
 CREATE TABLE BASADOS_EN_DATOS.Pago (
     id_pago INT IDENTITY(1,1) PRIMARY KEY,
-    nro_factura INT NOT NULL,
+    nro_factura BIGINT NOT NULL,
     fecha DATE NOT NULL,
     importe DECIMAL(10, 2) NOT NULL,
     medio_pago NVARCHAR(50),
@@ -363,11 +361,11 @@ CREATE TABLE BASADOS_EN_DATOS.Pago (
 -- Tabla: Tp
 CREATE TABLE BASADOS_EN_DATOS.Tp(
     tp_id INT PRIMARY KEY,
-    id_codigo_curso INT NOT NULL,
+    codigo_curso BIGINT NOT NULL,
     fecha DATE, 
     nota INT NOT NULL,
 
-    CONSTRAINT FK_Tp_Curso FOREIGN KEY (id_codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(id_codigo_curso)
+    CONSTRAINT FK_Tp_Curso FOREIGN KEY (codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(codigo_curso)
 );
 
 -- Tabla: Tp_X_Alumno
@@ -630,29 +628,41 @@ GO
 
 -- SP ALUMNO
 
--- GO
--- CREATE OR ALTER PROCEDURE BASADOS_EN_DATOS.Migrar_Alumno
--- AS
--- BEGIN
---     SET NOCOUNT ON;
+GO
+CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Alumno
+AS
+BEGIN
+    SET NOCOUNT ON;
 
---     INSERT INTO BASADOS_EN_DATOS.Alumno
---         (legajo, nombre, apellido, dni, id_localidad, direccion, fecha_nacimiento, telefono)
---     SELECT DISTINCT
---         M.Alumno_Legajo,
---         M.Alumno_Nombre,
---         M.Alumno_Apellido,
---         M.Alumno_Dni,
---         L.id_localidad,
---         M.Alumno_Direccion,
---         M.Alumno_FechaNacimiento,
---         M.Alumno_Telefono
---     FROM gd_esquema.Maestra AS M
---     INNER JOIN BASADOS_EN_DATOS.Localidad AS L
---         ON M.Alumno_Localidad = L.localidad 
---     where Alumno_Legajo is not null
--- END;
--- GO
+    INSERT INTO BASADOS_EN_DATOS.Alumno (
+        legajo,
+        nombre,
+        apellido,
+        dni,
+        id_localidad,
+        direccion,
+        fecha_nacimiento,
+        telefono
+    )
+    SELECT DISTINCT
+        M.Alumno_Legajo,
+        M.Alumno_Nombre,
+        M.Alumno_Apellido,
+        M.Alumno_Dni,
+        L.id_localidad,
+        M.Alumno_Direccion,
+        M.Alumno_FechaNacimiento,
+        M.Alumno_Telefono
+    FROM gd_esquema.Maestra M
+    JOIN BASADOS_EN_DATOS.Provincia P ON P.provincia = M.Alumno_Localidad
+    JOIN BASADOS_EN_DATOS.Localidad L ON L.localidad = M.Alumno_Provincia AND L.id_provincia = P.id_provincia
+    WHERE M.Alumno_Dni IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM BASADOS_EN_DATOS.Alumno A
+          WHERE A.dni = M.Alumno_Dni
+      );
+END
+GO    
 
 -- SP MODULO
 
@@ -670,8 +680,7 @@ BEGIN
         gd_esquema.Maestra M
     WHERE M.Modulo_Nombre IS NOT NULL
 END
-GO    
-
+GO  
 
 -- SP DIA
 
@@ -696,10 +705,25 @@ GO
 CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Curso
 AS
 BEGIN
-
     SET NOCOUNT ON;
-    INSERT INTO BASADOS_EN_DATOS.Curso(nombre, descripcion, fecha_inicio, fecha_fin, id_profesor, id_sede, id_turno, id_dia, id_categoria, id_modulo, duracion, precio_mensual)
+
+    INSERT INTO BASADOS_EN_DATOS.Curso (
+        codigo_curso,
+        nombre,
+        descripcion,
+        fecha_inicio,
+        fecha_fin,
+        id_profesor,
+        id_sede,
+        id_turno,
+        id_dia,
+        id_categoria,
+        id_modulo,
+        duracion,
+        precio_mensual
+    )
     SELECT DISTINCT
+        M.Curso_Codigo,
         M.Curso_Nombre,
         M.Curso_Descripcion,
         M.Curso_FechaInicio,
@@ -712,22 +736,21 @@ BEGIN
         MO.id_modulo,
         M.Curso_DuracionMeses,
         M.Curso_PrecioMensual
-    FROM 
-        gd_esquema.Maestra M
-    INNER JOIN 
-        BASADOS_EN_DATOS.Profesor P ON M.Profesor_Dni = P.dni
-    INNER JOIN 
-        BASADOS_EN_DATOS.Sede S ON M.Sede_Direccion = S.direccion
-    INNER JOIN 
-        BASADOS_EN_DATOS.Turno T ON M.Curso_Turno = T.turno
-    INNER JOIN 
-        BASADOS_EN_DATOS.Dia D ON M.Curso_Dia = D.dia
-    INNER JOIN 
-        BASADOS_EN_DATOS.Categoria C ON M.Curso_Categoria = C.categoria
-    INNER JOIN
-        BASADOS_EN_DATOS.Modulo MO ON M.Modulo_Nombre = MO.nombre_modulo
+    FROM gd_esquema.Maestra M
+    INNER JOIN BASADOS_EN_DATOS.Profesor P ON M.Profesor_Dni = P.dni
+    INNER JOIN BASADOS_EN_DATOS.Sede S ON M.Sede_Direccion = S.direccion
+    INNER JOIN BASADOS_EN_DATOS.Turno T ON M.Curso_Turno = T.turno
+    INNER JOIN BASADOS_EN_DATOS.Dia D ON M.Curso_Dia = D.dia
+    INNER JOIN BASADOS_EN_DATOS.Categoria C ON M.Curso_Categoria = C.categoria
+    INNER JOIN BASADOS_EN_DATOS.Modulo MO ON M.Modulo_Nombre = MO.nombre_modulo
+    WHERE M.Curso_Codigo IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM BASADOS_EN_DATOS.Curso C
+          WHERE C.codigo_curso = M.Curso_Codigo
+      );
 END
-GO 
+GO
+
 
 -- SP INSCRIPCION
 
@@ -738,9 +761,9 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    INSERT INTO BASADOS_EN_DATOS.Final (id_codigo_curso, fecha, hora, descripcion)
+    INSERT INTO BASADOS_EN_DATOS.Final (codigo_curso, fecha, hora, descripcion)
     SELECT DISTINCT
-        C.id_codigo_curso,
+        C.codigo_curso,
         TRY_CAST(M.Examen_Final_Fecha AS DATETIME) AS fecha, 
         TRY_CAST(M.Examen_Final_Hora AS TIME) AS hora,
         M.Examen_Final_Descripcion AS descripcion
@@ -761,14 +784,14 @@ GO
 
 -- SP DETALLE
 
-CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Detalle
+/* CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Detalle
 AS
 BEGIN
 
     SET NOCOUNT ON;
-    INSERT INTO BASADOS_EN_DATOS.Detalle(id_codigo_curso, periodo_anio, periodo_mes)
+    INSERT INTO BASADOS_EN_DATOS.Detalle(codigo_curso, periodo_anio, periodo_mes)
     SELECT DISTINCT
-        C.id_codigo_curso,
+        C.codigo_curso,
         M.Periodo_Anio,
         M.Periodo_Mes
     FROM 
@@ -776,11 +799,82 @@ BEGIN
     INNER JOIN
         BASADOS_EN_DATOS.Curso C ON M.Curso_Nombre = C.nombre
 END
-GO 
+GO  */
 
 
 -- SP FACTURA
+
+/* GO
+CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Factura
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO BASADOS_EN_DATOS.Factura (
+        nro_factura,
+        fecha_emision,
+        vencimiento,
+        legajo,
+        id_detalle,
+        importe_final
+    )
+    SELECT DISTINCT
+        M.Factura_Numero,
+        M.Factura_FechaEmision,
+        M.Factura_FechaVencimiento,
+        A.legajo,
+        D.id_detalle,
+        M.Factura_Total
+    FROM gd_esquema.Maestra M
+    INNER JOIN BASADOS_EN_DATOS.Alumno A ON M.Alumno_Dni = A.dni
+    INNER JOIN BASADOS_EN_DATOS.Detalle D ON D.descripcion = M.Detalle_Descripcion
+    WHERE M.Factura_FechaEmision IS NOT NULL
+      AND M.Factura_ImporteFinal IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM BASADOS_EN_DATOS.Factura F
+          WHERE F.legajo = A.legajo
+            AND F.id_detalle = D.id_detalle
+            AND F.fecha_emision = M.Factura_FechaEmision
+      );
+END
+GO */
+
 -- SP PAGO
+
+/* CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Pago
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO BASADOS_EN_DATOS.Pago (
+        nro_factura,
+        fecha,
+        importe,
+        medio_pago
+    )
+    SELECT DISTINCT
+        F.nro_factura,
+        M.Pago_Fecha,
+        M.Pago_Importe,
+        M.Pago_MedioPago
+    FROM gd_esquema.Maestra M
+    INNER JOIN BASADOS_EN_DATOS.Alumno A ON M.Alumno_Dni = A.dni
+    INNER JOIN BASADOS_EN_DATOS.Detalle D ON D.descripcion = M.Detalle_Descripcion
+    INNER JOIN BASADOS_EN_DATOS.Factura F ON F.legajo = A.legajo
+                                         AND F.id_detalle = D.id_detalle
+                                         AND F.fecha_emision = M.Factura_FechaEmision
+    WHERE M.Pago_Fecha IS NOT NULL
+      AND M.Pago_Importe IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM BASADOS_EN_DATOS.Pago P
+          WHERE P.nro_factura = F.nro_factura
+            AND P.fecha = M.Pago_Fecha
+            AND P.importe = M.Pago_Importe
+      );
+END
+GO */
+
+
 -- SP TP
 -- SP TP X ALUMNO
 
@@ -797,7 +891,7 @@ BEGIN
     EXEC BASADOS_EN_DATOS.Migrar_Institucion;
     EXEC BASADOS_EN_DATOS.Migrar_Sede;
     EXEC BASADOS_EN_DATOS.Migrar_Profesor;
-    --EXEC BASADOS_EN_DATOS.Migrar_Alumno;
+    EXEC BASADOS_EN_DATOS.Migrar_Alumno;
     EXEC BASADOS_EN_DATOS.Migrar_Modulo;
     EXEC BASADOS_EN_DATOS.Migrar_Dia;
     EXEC BASADOS_EN_DATOS.Migrar_Curso;
@@ -810,7 +904,7 @@ BEGIN
     --EXEC BASADOS_EN_DATOS.Migrar_Evaluacion;
     --EXEC BASADOS_EN_DATOS.Migrar_Evaluacion_Alumno;
     --EXEC BASADOS_EN_DATOS.Migrar_Evaluacion_Final;
-    EXEC BASADOS_EN_DATOS.Migrar_Detalle;
+    --EXEC BASADOS_EN_DATOS.Migrar_Detalle;
     --EXEC BASADOS_EN_DATOS.Migrar_Factura;
     --EXEC BASADOS_EN_DATOS.Migrar_Pago;
     --EXEC BASADOS_EN_DATOS.Migrar_Tp;
