@@ -47,9 +47,9 @@ BEGIN
     SET NOCOUNT ON;
 
     -- Tablas con dependencia de Hechos (FK a otras tablas)
-    DROP TABLE IF EXISTS BASADOS_EN_DATOS.Pago;                 
-    DROP TABLE IF EXISTS BASADOS_EN_DATOS.Factura;              
-    DROP TABLE IF EXISTS BASADOS_EN_DATOS.Detalle;              
+    DROP TABLE IF EXISTS BASADOS_EN_DATOS.Pago;                             
+    DROP TABLE IF EXISTS BASADOS_EN_DATOS.Detalle;
+    DROP TABLE IF EXISTS BASADOS_EN_DATOS.Factura;  
 
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Evaluacion_Final;     
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Evaluacion_Alumno;    
@@ -358,25 +358,26 @@ CREATE TABLE BASADOS_EN_DATOS.Evaluacion_Final (
     CONSTRAINT FK_EvalFinal_Alumno FOREIGN KEY (legajo) REFERENCES BASADOS_EN_DATOS.Alumno(legajo)
 );
 
--- Tabla: Detalle (Detalle de la factura - Relación 1 a muchos con Factura)
-CREATE TABLE BASADOS_EN_DATOS.Detalle (
-    id_detalle INT IDENTITY(1,1) PRIMARY KEY,
-    codigo_curso BIGINT NOT NULL,
-    periodo_anio NVARCHAR(50),
-    periodo_mes NVARCHAR(50),
-    CONSTRAINT FK_Detalle_Curso FOREIGN KEY (codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(codigo_curso)
-);
-
 -- Tabla: Factura (Cabecera de la factura)
 CREATE TABLE BASADOS_EN_DATOS.Factura (
     nro_factura BIGINT PRIMARY KEY,
     fecha_emision DATE NOT NULL,
     vencimiento DATE,
     legajo BIGINT NOT NULL,
-    id_detalle INT NOT NULL,
     importe_final DECIMAL(10, 2) NOT NULL,
-    CONSTRAINT FK_Factura_Detalle FOREIGN KEY (id_detalle) REFERENCES BASADOS_EN_DATOS.Detalle(id_detalle),
     CONSTRAINT FK_Factura_Alumno FOREIGN KEY (legajo) REFERENCES BASADOS_EN_DATOS.Alumno(legajo)
+);
+
+-- Tabla: Detalle (Detalle de la factura - Relación 1 a muchos con Factura)
+CREATE TABLE BASADOS_EN_DATOS.Detalle (
+    id_detalle INT IDENTITY(1,1) PRIMARY KEY,
+    nro_factura BIGINT,
+    codigo_curso BIGINT NOT NULL,
+    periodo_anio NVARCHAR(50),
+    periodo_mes NVARCHAR(50),
+    importe_detalle DECIMAL(10, 2) NOT NULL 
+    CONSTRAINT FK_Detalle_Curso FOREIGN KEY (codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(codigo_curso),
+    CONSTRAINT FK_Detalle_Factura FOREIGN KEY (nro_factura) REFERENCES BASADOS_EN_DATOS.Factura(nro_factura)  
 );
 
 -- Tabla: Pago (Cabecera del pago)
@@ -856,26 +857,34 @@ GO
 
 -- SP DETALLE
 
-/*
+GO
 CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Detalle
 AS
 BEGIN
 
     SET NOCOUNT ON;
-    INSERT INTO BASADOS_EN_DATOS.Detalle(codigo_curso, periodo_anio, periodo_mes)
+
+    INSERT INTO BASADOS_EN_DATOS.Detalle(
+        nro_factura, codigo_curso, periodo_anio, periodo_mes, importe_detalle
+    )
     SELECT DISTINCT
-        C.codigo_curso,
+        M.Factura_Numero,
+        M.Curso_Codigo,
         M.Periodo_Anio,
-        M.Periodo_Mes
+        M.Periodo_Mes,
+        M.Detalle_Factura_Importe
     FROM 
         gd_esquema.Maestra M
-    INNER JOIN 
-        BASADOS_EN_DATOS.Curso C 
-        ON C.codigo_curso = M.Curso_Codigo
-    WHERE M.Curso_Codigo IS NOT NULL 
-          AND (M.Periodo_Anio IS NOT NULL OR M.Periodo_Mes IS NOT NULL)
+    INNER JOIN BASADOS_EN_DATOS.Factura F ON F.nro_factura = M.Factura_Numero
+    INNER JOIN BASADOS_EN_DATOS.Curso C ON C.codigo_curso = M.Curso_Codigo
+    WHERE 
+        M.Factura_Numero IS NOT NULL
+        AND M.Curso_Codigo IS NOT NULL
+        AND M.Detalle_Factura_Importe IS NOT NULL
+        AND M.Periodo_Anio IS NOT NULL
+        AND M.Periodo_Mes IS NOT NULL
 END
-GO  
+GO 
 
 
 -- SP FACTURA
@@ -891,7 +900,6 @@ BEGIN
         fecha_emision,
         vencimiento,
         legajo,
-        id_detalle,
         importe_final
     )
     SELECT DISTINCT
@@ -899,21 +907,17 @@ BEGIN
         M.Factura_FechaEmision,
         M.Factura_FechaVencimiento,
         A.legajo,
-        D.id_detalle,
         M.Factura_Total
     FROM gd_esquema.Maestra M
-    INNER JOIN BASADOS_EN_DATOS.Alumno A ON M.Alumno_Legajo = A.legajo
-    INNER JOIN BASADOS_EN_DATOS.Detalle D ON D.codigo_curso = M.Curso_Codigo
-                                             AND D.periodo_anio = M.Periodo_Anio
-                                             AND D.periodo_mes = M.Periodo_Mes
+    INNER JOIN BASADOS_EN_DATOS.Alumno A 
+        ON M.Alumno_Legajo = A.legajo
     WHERE M.Factura_Numero IS NOT NULL
-        AND M.Factura_Total IS NOT NULL
-        AND M.Factura_FechaEmision IS NOT NULL
 END
 GO
 
 -- SP PAGO
 
+GO
 CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Pago
 AS
 BEGIN
@@ -937,7 +941,7 @@ BEGIN
       AND M.Pago_Importe IS NOT NULL
       AND M.Factura_Numero IS NOT NULL
 END
-GO */
+GO
 
 
 -- SP TP
@@ -1024,9 +1028,9 @@ BEGIN
     EXEC BASADOS_EN_DATOS.Migrar_Tp; 
     EXEC BASADOS_EN_DATOS.Migrar_Tp_X_Alumno; 
 
-    --EXEC BASADOS_EN_DATOS.Migrar_Detalle;
-    --EXEC BASADOS_EN_DATOS.Migrar_Factura;
-    --EXEC BASADOS_EN_DATOS.Migrar_Pago;
+    EXEC BASADOS_EN_DATOS.Migrar_Factura;
+    EXEC BASADOS_EN_DATOS.Migrar_Detalle;
+    EXEC BASADOS_EN_DATOS.Migrar_Pago;
 END
 GO
 
