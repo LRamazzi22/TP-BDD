@@ -50,8 +50,7 @@ EXEC BASADOS_EN_DATOS.Eliminar_Procedures
 
 
 --============================ DROP TABLES ===========================================
-
-DROP PROCEDURE IF EXISTS BASADOS_EN_DATOS.Eliminar_Tablas
+    
 GO
 
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Pago;                             
