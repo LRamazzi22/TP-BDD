@@ -4,9 +4,10 @@
     -- Vamos a crear procedimientos almacenados para la migración de los datos
     -- como provincias y localidades estan invertidas en la tabla maestra, al realizar la migracion de provincias las tomamos como localidades
     -- al no existir cursos que se den en más de un día diferente, la reclación entre Dia y Curso es de uno a muchos
-    -- Agregamos el dato autocalculable de la duración del curso en meses para simplificar la consula y mejorar el tiempo de respuesta
+    -- Agregamos el dato autocalculable de la duración del curso en meses para simplificar la consula y mejorar el tiempo de respuesta (CREO QUE LO BORRE ESTO)
 
     -- Agrego tabla intermedia para curso y modulo en donde se muestran los distintos modulos que tiene cada curso (por su codigo)
+    -- detalle y curso ahora son una relacion de 1-1
 
 -- TODO:
 --      HACER SCRIPT PARA MIGRACION
@@ -14,6 +15,7 @@
 --      CONSIDERAR CLAVES NATURALES EN TABLAS COMO Dia, Turno Y Categoria
 
 --      CAMBIAR DER!!!!!!!!!!!!!!!!!!!!!!!!!!
+--      AGREGAR ORDER BY A LAS TABLAS QUE LO NECESITEN
 
 
 /* IF NOT EXISTS(SELECT * FROM sys.databases WHERE name = 'BASADOS_EN_DATOS')
@@ -164,8 +166,7 @@ CREATE TABLE BASADOS_EN_DATOS.Categoria (
 -- Tabla: Pregunta
 CREATE TABLE BASADOS_EN_DATOS.Pregunta (
     id_pregunta INT IDENTITY(1,1) PRIMARY KEY,
-    cuerpo_pregunta NVARCHAR(MAX) NOT NULL,
-    respuesta INT
+    cuerpo_pregunta NVARCHAR(MAX) NOT NULL
 );
 
 -- Tabla: Institucion
@@ -271,24 +272,24 @@ CREATE TABLE BASADOS_EN_DATOS.Encuesta (
     id_encuesta INT IDENTITY(1,1) PRIMARY KEY,
     codigo_curso BIGINT NOT NULL,
     fecha_registro DATETIME2(6),
+    observaciones NVARCHAR(max),
     CONSTRAINT FK_Codigo_Curso FOREIGN KEY (codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(codigo_curso)
 );
 
 -- Tabla intermedia entre pregunta y encuesta
-CREATE TABLE BASADOS_EN_DATOS.Pregunta_X_Encuesta (
-    id_pregunta INT NOT NULL,  -- Clave Foránea a la tabla Pregunta
-    id_encuesta INT NOT NULL,  -- Clave Foránea a la tabla Encuesta
 
-    -- Definir la Clave Primaria compuesta
+CREATE TABLE BASADOS_EN_DATOS.Pregunta_X_Encuesta (
+    id_pregunta INT NOT NULL,
+    id_encuesta INT NOT NULL,
+    nota INT NOT NULL,
+
     CONSTRAINT PK_PreguntaXEncuesta PRIMARY KEY (id_pregunta, id_encuesta),
 
-    -- Definir la Clave Foránea hacia la tabla Pregunta
     CONSTRAINT FK_PreguntaXEncuesta_Pregunta
         FOREIGN KEY (id_pregunta)
         REFERENCES BASADOS_EN_DATOS.Pregunta (id_pregunta)
         ON DELETE CASCADE,
 
-    -- Definir la Clave Foránea hacia la tabla Encuesta
     CONSTRAINT FK_PreguntaXEncuesta_Encuesta
         FOREIGN KEY (id_encuesta)
         REFERENCES BASADOS_EN_DATOS.Encuesta (id_encuesta)
@@ -402,25 +403,13 @@ CREATE TABLE BASADOS_EN_DATOS.Tp(
 );
 
 -- Tabla: Tp_X_Alumno
---CREATE TABLE BASADOS_EN_DATOS.Tp_X_Alumno(
---    id_tp INT PRIMARY KEY,
---    legajo BIGINT NOT NULL
---  
---    CONSTRAINT FK_Tp_X_Alumno_Alumno FOREIGN KEY (legajo) REFERENCES BASADOS_EN_DATOS.Alumno(legajo),
---    CONSTRAINT FK_Tp_X_Alumno_TP FOREIGN KEY (id_tp) REFERENCES BASADOS_EN_DATOS.Tp(tp_id)
---)
 
 CREATE TABLE BASADOS_EN_DATOS.Tp_X_Alumno (
-    id_tp INT NOT NULL,  -- Parte de la PK, FK a TP
-    legajo BIGINT NOT NULL,  -- Parte de la PK, FK a Alumno
+    id_tp INT NOT NULL,
+    legajo BIGINT NOT NULL,
 
-    -- Definir la Clave Primaria compuesta
     CONSTRAINT PK_TpXAlumno PRIMARY KEY (id_tp, legajo),
-    
-    -- Definir la Clave Foránea a la tabla Alumno
     CONSTRAINT FK_Tp_X_Alumno_Alumno FOREIGN KEY (legajo) REFERENCES BASADOS_EN_DATOS.Alumno(legajo),
-    
-    -- Definir la Clave Foránea a la tabla TP
     CONSTRAINT FK_Tp_X_Alumno_TP FOREIGN KEY (id_tp) REFERENCES BASADOS_EN_DATOS.Tp(tp_id)
 );
 
@@ -521,30 +510,27 @@ END
 GO
 
 -- SP PREGUNTA
-/* GO
+GO
 CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Pregunta
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    INSERT INTO BASADOS_EN_DATOS.Pregunta (cuerpo_pregunta, respuesta)
-    SELECT DISTINCT cuerpo_pregunta, respuesta
-    FROM (
-        SELECT Encuesta_Pregunta1 AS cuerpo_pregunta, CAST(Encuesta_Nota1 AS NVARCHAR) AS respuesta FROM gd_esquema.Maestra WHERE Encuesta_Pregunta1 IS NOT NULL
-        UNION ALL
-        SELECT Encuesta_Pregunta2, CAST(Encuesta_Nota2 AS NVARCHAR) FROM gd_esquema.Maestra WHERE Encuesta_Pregunta2 IS NOT NULL
-        UNION ALL
-        SELECT Encuesta_Pregunta3, CAST(Encuesta_Nota3 AS NVARCHAR) FROM gd_esquema.Maestra WHERE Encuesta_Pregunta3 IS NOT NULL
-        UNION ALL
-        SELECT Encuesta_Pregunta4, CAST(Encuesta_Nota4 AS NVARCHAR) FROM gd_esquema.Maestra WHERE Encuesta_Pregunta4 IS NOT NULL
-    ) AS PreguntasUnificadas
-    WHERE NOT EXISTS (
-        SELECT 1
-        FROM BASADOS_EN_DATOS.Pregunta P
-        WHERE P.cuerpo_pregunta = PreguntasUnificadas.cuerpo_pregunta
-    );
+    WITH PreguntasConsolidadas AS (
+        SELECT Encuesta_Pregunta1 AS cuerpo_pregunta FROM gd_esquema.Maestra WHERE Encuesta_Pregunta1 IS NOT NULL
+        UNION 
+        SELECT Encuesta_Pregunta2 FROM gd_esquema.Maestra WHERE Encuesta_Pregunta2 IS NOT NULL
+        UNION 
+        SELECT Encuesta_Pregunta3 FROM gd_esquema.Maestra WHERE Encuesta_Pregunta3 IS NOT NULL
+        UNION 
+        SELECT Encuesta_Pregunta4 FROM gd_esquema.Maestra WHERE Encuesta_Pregunta4 IS NOT NULL
+    )
+    INSERT INTO BASADOS_EN_DATOS.Pregunta (cuerpo_pregunta)
+    SELECT DISTINCT
+        PC.cuerpo_pregunta
+    FROM PreguntasConsolidadas PC
 END
-GO */
+GO
 
 
 -- SP INSTITUCION
@@ -604,37 +590,91 @@ END
 GO    
 
 -- SP ENCUESTA
-/*
-GO
-CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Encuestas
-AS
-BEGIN 
 
-    SET NOCOUNT ON;
-
-    INSERT INTO BASADOS_EN_DATOS.Encuesta(id_codigo_curso, fecha_registro)
-    SELECT 
-
-END
 GO
-*/
--- SP PREGUNTA X ENCUESTA
-/*
-GO
-CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Pregunta_X_Encuesta
+CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Encuesta
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    INSERT INTO BASADOS_EN_DATOS.Pregunta_X_Encuesta (id_pregunta, id_encuesta)
-    SELECT 
-        p.id_pregunta,
-        e.id_encuesta
-    FROM BASADOS_EN_DATOS.Pregunta AS p
-    CROSS JOIN BASADOS_EN_DATOS.Encuesta AS e;
+    INSERT INTO BASADOS_EN_DATOS.Encuesta (
+        codigo_curso, fecha_registro, observaciones)
+    SELECT DISTINCT
+        M.Curso_Codigo, 
+        M.Encuesta_FechaRegistro,
+        M.Encuesta_Observacion
+    FROM gd_esquema.Maestra M
+    INNER JOIN BASADOS_EN_DATOS.Curso C 
+        ON C.codigo_curso = M.Curso_Codigo
+    WHERE 
+        M.Encuesta_FechaRegistro IS NOT NULL
 END
 GO
-*/
+
+-- SP PREGUNTA X ENCUESTA
+
+GO
+CREATE OR ALTER PROCEDURE BASADOS_EN_DATOS.Migrar_Pregunta_X_Encuesta
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    WITH ResultadosConsolidados AS (
+        SELECT E.id_encuesta, M.Encuesta_Pregunta1 AS pregunta_desc, M.Encuesta_Nota1 AS nota_obtenida
+        FROM gd_esquema.Maestra M
+        INNER JOIN BASADOS_EN_DATOS.Encuesta E
+            ON E.codigo_curso = M.Curso_Codigo AND E.fecha_registro = M.Encuesta_FechaRegistro
+        WHERE M.Encuesta_Pregunta1 IS NOT NULL AND M.Encuesta_Nota1 IS NOT NULL
+
+        UNION ALL 
+
+        SELECT E.id_encuesta, M.Encuesta_Pregunta2, M.Encuesta_Nota2
+        FROM gd_esquema.Maestra M
+        INNER JOIN BASADOS_EN_DATOS.Encuesta E
+            ON E.codigo_curso = M.Curso_Codigo AND E.fecha_registro = M.Encuesta_FechaRegistro
+        WHERE M.Encuesta_Pregunta2 IS NOT NULL AND M.Encuesta_Nota2 IS NOT NULL
+        
+        UNION ALL 
+
+        SELECT E.id_encuesta, M.Encuesta_Pregunta3, M.Encuesta_Nota3
+        FROM gd_esquema.Maestra M
+        INNER JOIN BASADOS_EN_DATOS.Encuesta E
+            ON E.codigo_curso = M.Curso_Codigo AND E.fecha_registro = M.Encuesta_FechaRegistro
+        WHERE M.Encuesta_Pregunta3 IS NOT NULL AND M.Encuesta_Nota3 IS NOT NULL
+
+        UNION ALL 
+
+        SELECT E.id_encuesta, M.Encuesta_Pregunta4, M.Encuesta_Nota4
+        FROM gd_esquema.Maestra M
+        INNER JOIN BASADOS_EN_DATOS.Encuesta E
+            ON E.codigo_curso = M.Curso_Codigo AND E.fecha_registro = M.Encuesta_FechaRegistro
+        WHERE M.Encuesta_Pregunta4 IS NOT NULL AND M.Encuesta_Nota4 IS NOT NULL
+    ),
+    
+    ResultadosUnicos AS (
+        SELECT 
+            RC.id_encuesta,
+            P.id_pregunta,
+            MAX(RC.nota_obtenida) AS nota_final
+        FROM ResultadosConsolidados RC
+        INNER JOIN BASADOS_EN_DATOS.Pregunta P 
+            ON P.cuerpo_pregunta = RC.pregunta_desc
+        GROUP BY RC.id_encuesta, P.id_pregunta
+    )
+    
+    INSERT INTO BASADOS_EN_DATOS.Pregunta_X_Encuesta (id_encuesta, id_pregunta, nota)
+    SELECT 
+        RU.id_encuesta,
+        RU.id_pregunta,
+        RU.nota_final
+    FROM ResultadosUnicos RU
+    WHERE NOT EXISTS (
+        SELECT 1 FROM BASADOS_EN_DATOS.Pregunta_X_Encuesta PXE
+        WHERE PXE.id_encuesta = RU.id_encuesta
+          AND PXE.id_pregunta = RU.id_pregunta)
+END
+GO
+
 -- SP PROFESOR
 
 GO
@@ -697,9 +737,9 @@ BEGIN
         M.Alumno_Telefono
     FROM gd_esquema.Maestra M
     INNER JOIN BASADOS_EN_DATOS.Provincia P 
-        ON P.provincia = M.Alumno_Provincia -- M.Alumno_Provincia es la Provincia REAL
+        ON P.provincia = M.Alumno_Provincia
     INNER JOIN BASADOS_EN_DATOS.Localidad L 
-        ON L.localidad = M.Alumno_Localidad -- M.Alumno_Localidad es la Localidad REAL
+        ON L.localidad = M.Alumno_Localidad
         AND L.id_provincia = P.id_provincia
         
     WHERE M.Alumno_Legajo IS NOT NULL
@@ -1015,9 +1055,9 @@ BEGIN
     EXEC BASADOS_EN_DATOS.Migrar_Curso_X_Modulo;
 
     -- Hechos y Entidades relacionadas
-    -- EXEC BASADOS_EN_DATOS.Migrar_Pregunta;
-    -- EXEC BASADOS_EN_DATOS.Migrar_Encuesta;
-    -- EXEC BASADOS_EN_DATOS.Migrar_Pregunta_X_Encuesta;
+    EXEC BASADOS_EN_DATOS.Migrar_Pregunta;
+    EXEC BASADOS_EN_DATOS.Migrar_Encuesta;
+    EXEC BASADOS_EN_DATOS.Migrar_Pregunta_X_Encuesta;
     -- EXEC BASADOS_EN_DATOS.Migrar_Inscripcion;
     EXEC BASADOS_EN_DATOS.Migrar_Final;
     -- EXEC BASADOS_EN_DATOS.Migrar_Inscripciones_Final;
