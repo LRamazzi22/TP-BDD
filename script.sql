@@ -1,35 +1,10 @@
--- Decisiones tomadas: 
-    -- id autogenerados para algunas tablas y otras no
-    -- le sacamos la pk como nombre a la sede y a el módulo y les otorgamos un id nu 
-    -- Vamos a crear procedimientos almacenados para la migración de los datos
-    -- como provincias y localidades estan invertidas en la tabla maestra, al realizar la migracion de provincias las tomamos como localidades
-    -- al no existir cursos que se den en más de un día diferente, la reclación entre Dia y Curso es de uno a muchos
-    -- Agregamos el dato autocalculable de la duración del curso en meses para simplificar la consula y mejorar el tiempo de respuesta
-
-    -- Agrego tabla intermedia para curso y modulo en donde se muestran los distintos modulos que tiene cada curso (por su codigo)
-    -- detalle y curso ahora son una relacion de 1-1
-    -- detalle y factura son una relacion de m:1
-    -- cambio la instancia de una evaluacion, la dejo en la entidad evaluacion porque le es propia a la evaluacion y no al alumno
-
 -- TODO:
 --      HACER SCRIPT PARA MIGRACION
 --      NORMALIZAR NOMBRES ENTRE TABLAS Y DER (PARA SER CONSISTENTES)
 --      CONSIDERAR CLAVES NATURALES EN TABLAS COMO Dia, Turno Y Categoria
 
---      CAMBIAR DER!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 
-/* IF NOT EXISTS(SELECT * FROM sys.databases WHERE name = 'BASADOS_EN_DATOS')
-  BEGIN
-    CREATE DATABASE [BASADOS_EN_DATOS]
-
-
-    END
-    GO
-       USE [BASADOS_EN_DATOS]
-    GO
- */
---CREATE SCHEMA BASADOS_EN_DATOS AUTHORIZATION dbo;
 
 USE [GD2C2025]
 GO
@@ -49,40 +24,28 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Tablas con dependencia de Hechos (FK a otras tablas)
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Pago;                             
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Detalle;
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Factura;  
-
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Evaluacion_Final;     
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Evaluacion_Alumno;    
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Evaluacion;           
-
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Tp_X_Alumno;          
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Tp;                   
-
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Pregunta_X_Encuesta;  
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Encuesta;             
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Pregunta;             
-
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Inscripciones_Final;  
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Final;                
-
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Inscripcion;          
-
-    -- Entidades Centrales y Dimensiones Compuestas
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Curso_X_Modulo;
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Curso;                
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Sede;                 
-
-    -- Entidades y Dimensiones Base
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Alumno;               
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Profesor;             
-    DROP TABLE IF EXISTS BASADOS_EN_DATOS.Institucion;
-    
+    DROP TABLE IF EXISTS BASADOS_EN_DATOS.Institucion;    
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Localidad;            
-    DROP TABLE IF EXISTS BASADOS_EN_DATOS.Provincia;
-    
+    DROP TABLE IF EXISTS BASADOS_EN_DATOS.Provincia;  
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Dia;
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Turno;
     DROP TABLE IF EXISTS BASADOS_EN_DATOS.Categoria;
@@ -218,7 +181,6 @@ CREATE TABLE BASADOS_EN_DATOS.Alumno (
     CONSTRAINT FK_Alumno_Localidad FOREIGN KEY (id_localidad) REFERENCES BASADOS_EN_DATOS.Localidad(id_localidad)
 );
 
-
 -- Tabla: Modulo
 CREATE TABLE BASADOS_EN_DATOS.Modulo (
     id_modulo INT IDENTITY(1,1) PRIMARY KEY,
@@ -233,7 +195,6 @@ CREATE TABLE BASADOS_EN_DATOS.Dia (
 );
 
 -- Tabla: Curso
--- Tabla: Curso (SIN id_modulo)
 CREATE TABLE BASADOS_EN_DATOS.Curso (
     codigo_curso BIGINT PRIMARY KEY,
     nombre NVARCHAR(100) NOT NULL,
@@ -254,7 +215,7 @@ CREATE TABLE BASADOS_EN_DATOS.Curso (
     CONSTRAINT FK_Curso_Dia FOREIGN KEY (id_dia) REFERENCES BASADOS_EN_DATOS.Dia(id_dia)
 );
 
--- Tabla de Enlace: Curso_X_Modulo (Relación N:M)
+-- Tabla de Enlace: Curso_X_Modulo
 CREATE TABLE BASADOS_EN_DATOS.Curso_X_Modulo (
 id_curso_x_modulo INT IDENTITY(1,1) PRIMARY KEY,
     codigo_curso BIGINT NOT NULL,
@@ -276,7 +237,7 @@ CREATE TABLE BASADOS_EN_DATOS.Encuesta (
     CONSTRAINT FK_Codigo_Curso FOREIGN KEY (codigo_curso) REFERENCES BASADOS_EN_DATOS.Curso(codigo_curso)
 );
 
--- Tabla intermedia entre pregunta y encuesta
+-- Tabla: Pregunta_X_Encuesta intermedia entre pregunta y encuesta
 
 CREATE TABLE BASADOS_EN_DATOS.Pregunta_X_Encuesta (
     id_pregunta INT NOT NULL,
@@ -320,7 +281,7 @@ CREATE TABLE BASADOS_EN_DATOS.Final (
 
 -- Tabla: Inscripciones_Final
 CREATE TABLE BASADOS_EN_DATOS.Inscripciones_Final (
-    id_inscripcion INT IDENTITY(1,1) PRIMARY KEY,
+    nro_inscripcion INT PRIMARY KEY,
     id_final INT,
     fecha_inscripcion  DATE NOT NULL,
     legajo BIGINT NOT NULL,
@@ -335,10 +296,10 @@ CREATE TABLE BASADOS_EN_DATOS.Evaluacion (
     fecha DATE,
     instancia NVARCHAR(50),
     CONSTRAINT FK_Evaluacion_CursoModulo FOREIGN KEY (id_curso_modulo) 
-        REFERENCES BASADOS_EN_DATOS.Curso_X_Modulo(id_curso_x_modulo)
+    REFERENCES BASADOS_EN_DATOS.Curso_X_Modulo(id_curso_x_modulo)
 );
 
--- Tabla: Evaluacion_Alumno (El resultado de la evaluación de un alumno)
+-- Tabla: Evaluacion_Alumno
 CREATE TABLE BASADOS_EN_DATOS.Evaluacion_Alumno (
     id_evaluacion_alumno INT IDENTITY(1,1) PRIMARY KEY,
     id_evaluacion INT NOT NULL,
@@ -349,18 +310,20 @@ CREATE TABLE BASADOS_EN_DATOS.Evaluacion_Alumno (
     CONSTRAINT FK_EvalAlumno_Alumno FOREIGN KEY (legajo) REFERENCES BASADOS_EN_DATOS.Alumno(legajo)
 );
 
--- Tabla: Evaluacion_Final (Resultado de la evaluación final)
+-- Tabla: Evaluacion_Final 
 CREATE TABLE BASADOS_EN_DATOS.Evaluacion_Final (
-    id_final INT IDENTITY(1,1) PRIMARY KEY,
+    id_evaluacion_final INT IDENTITY(1,1) PRIMARY KEY,
+    id_final INT NOT NULL,
     id_profesor INT NOT NULL,
     legajo BIGINT NOT NULL,
     nota DECIMAL(4, 2),
+    presente BIT NOT NULL,
     CONSTRAINT FK_EvalFinal_Final FOREIGN KEY (id_final) REFERENCES BASADOS_EN_DATOS.Final(id_final),
     CONSTRAINT FK_EvalFinal_Profesor FOREIGN KEY (id_profesor) REFERENCES BASADOS_EN_DATOS.Profesor(id_profesor),
     CONSTRAINT FK_EvalFinal_Alumno FOREIGN KEY (legajo) REFERENCES BASADOS_EN_DATOS.Alumno(legajo)
 );
 
--- Tabla: Factura (Cabecera de la factura)
+-- Tabla: Factura 
 CREATE TABLE BASADOS_EN_DATOS.Factura (
     nro_factura BIGINT PRIMARY KEY,
     fecha_emision DATE NOT NULL,
@@ -370,7 +333,7 @@ CREATE TABLE BASADOS_EN_DATOS.Factura (
     CONSTRAINT FK_Factura_Alumno FOREIGN KEY (legajo) REFERENCES BASADOS_EN_DATOS.Alumno(legajo)
 );
 
--- Tabla: Detalle (Detalle de la factura - Relación 1 a muchos con Factura)
+-- Tabla: Detalle 
 CREATE TABLE BASADOS_EN_DATOS.Detalle (
     id_detalle INT IDENTITY(1,1) PRIMARY KEY,
     nro_factura BIGINT,
@@ -382,7 +345,7 @@ CREATE TABLE BASADOS_EN_DATOS.Detalle (
     CONSTRAINT FK_Detalle_Factura FOREIGN KEY (nro_factura) REFERENCES BASADOS_EN_DATOS.Factura(nro_factura)  
 );
 
--- Tabla: Pago (Cabecera del pago)
+-- Tabla: Pago 
 CREATE TABLE BASADOS_EN_DATOS.Pago (
     id_pago INT IDENTITY(1,1) PRIMARY KEY,
     nro_factura BIGINT NOT NULL,
@@ -474,7 +437,7 @@ BEGIN
         ON P.provincia = L.provincia
     WHERE NOT EXISTS (
         SELECT 1 
-        FROM BASADOS_EN_DATOS.Localidad T -- T de Target (destino)
+        FROM BASADOS_EN_DATOS.Localidad T
         WHERE 
             T.localidad = L.localidad 
             AND T.id_provincia = P.id_provincia
@@ -511,6 +474,7 @@ END
 GO
 
 -- SP PREGUNTA
+
 GO
 CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Pregunta
 AS
@@ -925,9 +889,35 @@ END
 GO
 -- SP INSCRIPCIONES FINAL
 
+GO
+CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Inscripciones_Final
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO BASADOS_EN_DATOS.Inscripciones_Final (nro_inscripcion, id_final, fecha_inscripcion, legajo)
+    SELECT DISTINCT
+        M.Inscripcion_Final_Nro,
+        F.id_final,
+        TRY_CAST(M.Inscripcion_Final_Fecha AS DATE) AS fecha_inscripcion,
+        M.Alumno_Legajo
+    FROM gd_esquema.Maestra M
+    INNER JOIN BASADOS_EN_DATOS.Curso C
+        ON M.Curso_Nombre = C.nombre
+    INNER JOIN BASADOS_EN_DATOS.Final F
+        ON F.codigo_curso = C.codigo_curso
+        AND TRY_CAST(M.Examen_Final_Fecha AS DATE) = F.fecha
+    WHERE 
+        M.Examen_Final_Fecha IS NOT NULL
+        AND M.Inscripcion_Final_Fecha IS NOT NULL
+        AND M.Alumno_Legajo IS NOT NULL
+        AND TRY_CAST(M.Inscripcion_Final_Fecha AS DATE) IS NOT NULL;
+END
+GO
+
 -- SP EVALUACION
 
-/*
+
 GO
 CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Evaluacion 
 AS
@@ -940,33 +930,84 @@ BEGIN
         instancia
     )
     SELECT DISTINCT
-        MCM.id_curso_modulo_clave, -- ID Único del mapeo (Curso, Módulo)
+        CXM.id_curso_x_modulo,
         M.Evaluacion_Curso_fechaEvaluacion,
         M.Evaluacion_Curso_Instancia
     FROM gd_esquema.Maestra M
-    -- Subconsulta en el FROM para mapear Curso a un ÚNICO id_curso_modulo
-    INNER JOIN (
-        SELECT
-            M_sub.Curso_Codigo,
-            MIN(CXM.id_curso_x_modulo) AS id_curso_modulo_clave
-        FROM
-            gd_esquema.Maestra M_sub
-        INNER JOIN 
-            BASADOS_EN_DATOS.Curso_X_Modulo CXM ON CXM.codigo_curso = M_sub.Curso_Codigo
-        WHERE
-            M_sub.Evaluacion_Curso_fechaEvaluacion IS NOT NULL
-            AND M_sub.Evaluacion_Curso_Instancia IS NOT NULL
-        GROUP BY
-            M_sub.Curso_Codigo
-    ) AS MCM ON MCM.Curso_Codigo = M.Curso_Codigo
-    WHERE
-        M.Evaluacion_Curso_fechaEvaluacion IS NOT NULL
-        AND M.Evaluacion_Curso_Instancia IS NOT NULL
+    INNER JOIN BASADOS_EN_DATOS.Curso C
+        ON M.Curso_Codigo = C.codigo_curso
+    INNER JOIN BASADOS_EN_DATOS.Modulo MO
+        ON M.Modulo_Nombre = MO.nombre_modulo
+    INNER JOIN BASADOS_EN_DATOS.Curso_X_Modulo CXM
+        ON CXM.codigo_curso = C.codigo_curso
+        AND CXM.id_modulo = MO.id_modulo
+    WHERE M.Evaluacion_Curso_fechaEvaluacion IS NOT NULL
 END
-GO */
+GO 
 
 -- SP EVALUACION ALUMNO
+
+GO
+CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Evaluacion_Alumno
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO BASADOS_EN_DATOS.Evaluacion_Alumno (id_evaluacion, legajo, nota, presente)
+    SELECT DISTINCT
+        E.id_evaluacion,
+        A.legajo,
+        M.Evaluacion_Curso_Nota,
+        M.Evaluacion_Curso_Presente
+    FROM gd_esquema.Maestra M
+    INNER JOIN BASADOS_EN_DATOS.Alumno A
+        ON A.legajo = M.Alumno_Legajo
+    INNER JOIN BASADOS_EN_DATOS.Curso C
+        ON C.codigo_curso = M.Curso_Codigo
+    INNER JOIN BASADOS_EN_DATOS.Modulo MO
+        ON MO.nombre_modulo = M.Modulo_Nombre
+    INNER JOIN BASADOS_EN_DATOS.Curso_X_Modulo CM
+        ON CM.codigo_curso = C.codigo_curso 
+       AND CM.id_modulo = MO.id_modulo
+    INNER JOIN BASADOS_EN_DATOS.Evaluacion E
+        ON E.id_curso_modulo = CM.id_curso_x_modulo
+       AND E.fecha = M.Evaluacion_Curso_fechaEvaluacion
+       AND E.instancia = M.Evaluacion_Curso_Instancia
+    WHERE M.Evaluacion_Curso_fechaEvaluacion IS NOT NULL
+      AND M.Evaluacion_Curso_Instancia IS NOT NULL
+      AND M.Modulo_Nombre IS NOT NULL
+END
+GO
+
 -- SP EVALUACION FINAL
+
+
+GO
+CREATE PROCEDURE BASADOS_EN_DATOS.Migrar_Evaluacion_Final
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO BASADOS_EN_DATOS.Evaluacion_Final
+        (id_final, id_profesor, legajo, nota, presente)
+    SELECT DISTINCT
+        F.id_final,
+        P.id_profesor,
+        A.legajo,
+        M.Evaluacion_Final_Nota,
+        M.Evaluacion_Final_Presente
+    FROM gd_esquema.Maestra M
+    INNER JOIN BASADOS_EN_DATOS.Alumno A ON A.legajo = M.Alumno_Legajo
+    INNER JOIN BASADOS_EN_DATOS.Profesor P ON P.dni = M.Profesor_Dni
+    INNER JOIN BASADOS_EN_DATOS.Final F 
+        ON F.fecha = M.Examen_Final_Fecha AND F.hora = M.Examen_Final_Hora
+    INNER JOIN BASADOS_EN_DATOS.Inscripciones_Final I 
+        ON I.id_final = F.id_final AND I.legajo = A.legajo
+    WHERE M.Examen_Final_Fecha IS NOT NULL
+        AND M.Evaluacion_Final_Presente IS NOT NULL
+END
+GO
+
 
 -- SP DETALLE
 
@@ -1107,7 +1148,7 @@ GO
 CREATE PROCEDURE BASADOS_EN_DATOS.Migracion
 AS 
 BEGIN
-    -- Dimensiones Base
+
     EXEC BASADOS_EN_DATOS.Migrar_Provincia;
     EXEC BASADOS_EN_DATOS.Migrar_Localidad;
     EXEC BASADOS_EN_DATOS.Migrar_Turno;
@@ -1115,32 +1156,22 @@ BEGIN
     EXEC BASADOS_EN_DATOS.Migrar_Institucion;
     EXEC BASADOS_EN_DATOS.Migrar_Modulo;
     EXEC BASADOS_EN_DATOS.Migrar_Dia;
-
-    -- Dimensiones Compuestas (requieren las bases)
     EXEC BASADOS_EN_DATOS.Migrar_Sede;
     EXEC BASADOS_EN_DATOS.Migrar_Profesor;
     EXEC BASADOS_EN_DATOS.Migrar_Alumno;
-
-    -- Entidad Central (Curso)
     EXEC BASADOS_EN_DATOS.Migrar_Curso;
-
-    -- Entidad de Enlace (N:M)
     EXEC BASADOS_EN_DATOS.Migrar_Curso_X_Modulo;
-
-    -- Hechos y Entidades relacionadas
     EXEC BASADOS_EN_DATOS.Migrar_Pregunta;
     EXEC BASADOS_EN_DATOS.Migrar_Encuesta;
     EXEC BASADOS_EN_DATOS.Migrar_Pregunta_X_Encuesta;
     EXEC BASADOS_EN_DATOS.Migrar_Inscripcion;
     EXEC BASADOS_EN_DATOS.Migrar_Final;
-    -- EXEC BASADOS_EN_DATOS.Migrar_Inscripciones_Final;
-    -- EXEC BASADOS_EN_DATOS.Migrar_Evaluacion;
-    -- EXEC BASADOS_EN_DATOS.Migrar_Evaluacion_Alumno;
-    -- EXEC BASADOS_EN_DATOS.Migrar_Evaluacion_Final;
-    
+    EXEC BASADOS_EN_DATOS.Migrar_Inscripciones_Final;
+    EXEC BASADOS_EN_DATOS.Migrar_Evaluacion;
+    EXEC BASADOS_EN_DATOS.Migrar_Evaluacion_Alumno;
+    EXEC BASADOS_EN_DATOS.Migrar_Evaluacion_Final;  
     EXEC BASADOS_EN_DATOS.Migrar_Tp; 
     EXEC BASADOS_EN_DATOS.Migrar_Tp_X_Alumno; 
-
     EXEC BASADOS_EN_DATOS.Migrar_Factura;
     EXEC BASADOS_EN_DATOS.Migrar_Detalle;
     EXEC BASADOS_EN_DATOS.Migrar_Pago;
