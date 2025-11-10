@@ -91,6 +91,18 @@ CREATE TABLE BASADOS_EN_DATOS.BI_Dim_Turno(
     turno NVARCHAR(50) NOT NULL
 );
 
+-- Tabla: dimension rango etario alumno
+CREATE TABLE BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Alumno(
+    id_rango_etario_alumno INT IDENTITY(1,1) PRIMARY KEY,
+    descripcion CHAR(25)
+)
+
+-- Tabla: dimension rango etario alumno
+CREATE TABLE BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Profesor(
+    id_rango_etario_profesor INT IDENTITY(1,1) PRIMARY KEY,
+    descripcion CHAR(25)
+)
+
 
 -- ######################################################################
 -- #                      TABLAS HECHOS                                 #
@@ -111,6 +123,40 @@ CREATE TABLE BASADOS_EN_DATOS.BI_Hecho_Inscripcion(
     CONSTRAINT FK_Inscripcion_DimCategoria FOREIGN KEY (id_categoria) REFERENCES BASADOS_EN_DATOS.BI_Dim_Categoria(id_categoria),
     CONSTRAINT FK_Inscripcion_DimTurno FOREIGN KEY (id_turno) REFERENCES BASADOS_EN_DATOS.BI_Dim_Turno(id_turno)
 );
+
+-- Tabla: Hechos Cursada
+CREATE TABLE BASADOS_EN_DATOS.BI_Hecho_Cursada(
+    id_cursada INT IDENTITY(1,1) PRIMARY KEY,
+    id_tiempo INT,
+    id_sede INT ,
+    id_rango_etario_alumno INT,
+    id_categoria_curso INT,
+    id_turno_curso INT,
+    nota_promedio_modulos FLOAT,
+    nota_tp INT,
+    aprobado INT
+    
+    CONSTRAINT FK_Cursada_Dim_Tiempo FOREIGN KEY(id_tiempo) REFERENCES BASADOS_EN_DATOS.BI_Dim_Tiempo(id_tiempo),
+    CONSTRAINT FK_Cursada_Dim_Sede FOREIGN KEY(id_sede) REFERENCES BASADOS_EN_DATOS.BI_Dim_Sede(id_sede),
+    CONSTRAINT FK_Cursada_Dim_Rango_Etario_Alumno FOREIGN KEY(id_rango_etario_alumno) REFERENCES BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Alumno(id_rango_etario_alumno),
+    CONSTRAINT FK_Cursada_Dim_Categoria_Curso FOREIGN KEY(id_categoria_curso) REFERENCES BASADOS_EN_DATOS.BI_Dim_Categoria(id_categoria),
+    CONSTRAINT FK_Cursada_Dim_Turno_Curso FOREIGN KEY(id_turno_curso) REFERENCES BASADOS_EN_DATOS.BI_Dim_Turno(id_turno)
+)
+
+CREATE TABLE BASADOS_EN_DATOS.BI_Hechos_Final(
+    id_final INT IDENTITY(1,1) PRIMARY KEY,
+    id_tiempo INT,
+    id_sede INT,
+    id_rango_etario_profesor INT,
+    id_rango_etario_alumno INT,
+    nota INT,
+    presente INT
+
+    CONSTRAINT FK_Final_Dim_Tiempo FOREIGN KEY(id_tiempo) REFERENCES BASADOS_EN_DATOS.BI_Dim_Tiempo(id_tiempo),
+    CONSTRAINT FK_Final_Dim_Sede FOREIGN KEY(id_sede) REFERENCES BASADOS_EN_DATOS.BI_Dim_Sede(id_sede),
+    CONSTRAINT FK_Final_Dim_Rango_Etario_Alumno FOREIGN KEY(id_rango_etario_alumno) REFERENCES BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Alumno(id_rango_etario_alumno),
+    CONSTRAINT FK_Final_Dim_Rango_Etario_Profesor FOREIGN KEY(id_rango_etario_profesor) REFERENCES BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Profesor(id_rango_etario_profesor)
+)
 
 -- ######################################################################
 -- #                      CARGA DE TABLAS                               #
@@ -176,6 +222,41 @@ BEGIN
 END
 GO
 
+-- SP Dim Rango Etario Alumno
+GO
+CREATE OR ALTER PROCEDURE BASADOS_EN_DATOS.BI_Rango_Etario_Alumno
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DELETE FROM BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Alumno;
+
+    INSERT INTO BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Alumno (descripcion)
+    VALUES 
+        ('<25'),
+        ('25-35'),
+        ('35-50'),
+        ('>50');
+END;
+GO
+
+-- SP Dim Rango Etario Profesor
+GO
+CREATE OR ALTER PROCEDURE BASADOS_EN_DATOS.BI_Rango_Etario_Profesor
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DELETE FROM BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Profesor;
+
+    INSERT INTO BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Profesor(descripcion)
+    VALUES 
+        ('25-35'),
+        ('35-50'),
+        ('>50');
+END;
+GO
+
 -- ============================================= MIGRACION DIMENSIONES ===========================================================
 
 DROP PROCEDURE IF EXISTS BASADOS_EN_DATOS.BI_Migrar_Dimensiones
@@ -215,6 +296,181 @@ BEGIN
         ON YEAR(i.fecha_inscripcion) = t.anio AND MONTH(i.fecha_inscripcion) = t.mes
     GROUP BY t.id_tiempo, c.id_sede, c.id_turno, c.id_categoria, i.estado;
 END
+GO
+
+-- SP Hechos Cursada
+GO
+CREATE OR ALTER PROCEDURE BASADOS_EN_DATOS.BI_Migrar_Hecho_Cursada
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO BASADOS_EN_DATOS.BI_Hecho_Cursada (
+        id_tiempo,
+        id_sede,
+        id_rango_etario_alumno,
+        id_categoria_curso,
+        id_turno_curso,
+        nota_promedio_modulos,
+        nota_tp,
+        aprobado
+    )
+    SELECT
+        --Tiempo
+        T.id_tiempo,
+        --Sede
+        C.id_sede,
+        --Rango etario predominante en la cursada
+        (
+            SELECT TOP 1
+                CASE 
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) < 25 THEN 1
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) BETWEEN 25 AND 35 THEN 2
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) BETWEEN 36 AND 50 THEN 3
+                    ELSE 4
+                END
+            FROM BASADOS_EN_DATOS.Inscripcion I2
+            JOIN BASADOS_EN_DATOS.Alumno A2 ON A2.legajo = I2.legajo
+            WHERE I2.codigo_curso = C.codigo_curso
+            GROUP BY 
+                CASE 
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) < 25 THEN 1
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) BETWEEN 25 AND 35 THEN 2
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) BETWEEN 36 AND 50 THEN 3
+                    ELSE 4
+                END
+            ORDER BY COUNT(*) DESC
+        ) AS id_rango_etario_alumno,
+        --Categoria del curso
+        C.id_categoria AS id_categoria_curso,
+        --Turno del curso
+        C.id_turno AS id_turno_curso,
+        --Nota promedio de los cursos
+        AVG(EA.nota) AS nota_promedio_modulos,
+        --Nota promedio de los tp
+        AVG(TP.nota) AS nota_tp,
+        --Promedio de aprobacion de la cursada
+        CAST(
+            SUM(CASE 
+                    WHEN EA.nota >= 4 
+                         AND TP.nota >= 4 
+                    THEN 1 ELSE 0 END) * 100.0 / 
+            NULLIF(COUNT(DISTINCT A.legajo), 0)
+        AS DECIMAL(5,2)) AS aprobado
+    FROM BASADOS_EN_DATOS.Curso C
+    JOIN BASADOS_EN_DATOS.Inscripcion I 
+        ON I.codigo_curso = C.codigo_curso
+    JOIN BASADOS_EN_DATOS.Alumno A 
+        ON A.legajo = I.legajo
+    JOIN BASADOS_EN_DATOS.Evaluacion_Alumno EA 
+        ON EA.legajo = A.legajo
+    JOIN BASADOS_EN_DATOS.Evaluacion E 
+        ON EA.id_evaluacion = E.id_evaluacion
+    JOIN BASADOS_EN_DATOS.Curso_X_Modulo CM 
+        ON E.id_curso_modulo = CM.id_curso_x_modulo 
+        AND CM.codigo_curso = C.codigo_curso
+    LEFT JOIN BASADOS_EN_DATOS.Tp_X_Alumno TPA 
+        ON TPA.legajo = A.legajo
+    LEFT JOIN BASADOS_EN_DATOS.Tp TP 
+        ON TP.tp_id = TPA.id_tp 
+        AND TP.codigo_curso = C.codigo_curso
+    JOIN BASADOS_EN_DATOS.BI_Dim_Tiempo T 
+        ON YEAR(C.fecha_inicio) = T.anio 
+       AND MONTH(C.fecha_inicio) = T.mes
+    WHERE EA.nota IS NOT NULL
+    GROUP BY 
+        T.id_tiempo, 
+        C.id_sede, 
+        C.id_categoria, 
+        C.id_turno, 
+        C.codigo_curso;
+END;
+GO
+
+--SP Hechos Final
+GO
+CREATE OR ALTER PROCEDURE BASADOS_EN_DATOS.BI_Migrar_Hecho_Final
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO BASADOS_EN_DATOS.BI_Hechos_Final (
+        id_tiempo,
+        id_sede,
+        id_rango_etario_profesor,
+        id_rango_etario_alumno,
+        nota,
+        presente
+    )
+    SELECT
+        --Tiempo del final
+        T.id_tiempo,
+
+        --Sede
+        C.id_sede,
+
+        --Rango etario predominante de PROFESOR
+        (
+            SELECT TOP 1
+                CASE 
+                    WHEN DATEDIFF(YEAR, P.fecha_nacimiento, GETDATE()) BETWEEN 25 AND 35 THEN 1
+                    WHEN DATEDIFF(YEAR, P.fecha_nacimiento, GETDATE()) BETWEEN 36 AND 50 THEN 2
+                    ELSE 3
+                END
+            FROM BASADOS_EN_DATOS.Profesor P
+            JOIN BASADOS_EN_DATOS.Curso C ON C.id_profesor = P.id_profesor
+            WHERE C.codigo_curso = C.codigo_curso
+            GROUP BY 
+                CASE 
+                    WHEN DATEDIFF(YEAR, P.fecha_nacimiento, GETDATE()) BETWEEN 25 AND 35 THEN 1
+                    WHEN DATEDIFF(YEAR, P.fecha_nacimiento, GETDATE()) BETWEEN 36 AND 50 THEN 2
+                    ELSE 3
+                END
+            ORDER BY COUNT(*) DESC
+        ) AS id_rango_etario_profesor,
+
+        --Rango etario predominante de ALUMNO
+        (
+            SELECT TOP 1
+                CASE 
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) < 25 THEN 1
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) BETWEEN 25 AND 35 THEN 2
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) BETWEEN 36 AND 50 THEN 3
+                    ELSE 4
+                END
+            FROM BASADOS_EN_DATOS.Evaluacion_Final EF2
+            JOIN BASADOS_EN_DATOS.Final F2 ON F2.id_final = EF2.id_final
+            JOIN BASADOS_EN_DATOS.Alumno A2 ON A2.legajo = EF2.legajo
+            WHERE F2.codigo_curso = C.codigo_curso
+            GROUP BY 
+                CASE 
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) < 25 THEN 1
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) BETWEEN 25 AND 35 THEN 2
+                    WHEN DATEDIFF(YEAR, A2.fecha_nacimiento, GETDATE()) BETWEEN 36 AND 50 THEN 3
+                    ELSE 4
+                END
+            ORDER BY COUNT(*) DESC
+        ) AS id_rango_etario_alumno,
+
+        --Nota promedio del final
+        AVG(EF.nota) AS nota,
+
+        --Porcentaje de presentes
+        CAST(
+            SUM(CASE WHEN EF.presente = 1 THEN 1 ELSE 0 END) * 100.0 /
+            NULLIF(COUNT(*), 0)
+        AS DECIMAL(5,2)) AS presente
+
+    FROM BASADOS_EN_DATOS.Final F
+    JOIN BASADOS_EN_DATOS.Evaluacion_Final EF ON EF.id_final = F.id_final
+    JOIN BASADOS_EN_DATOS.Curso C ON C.codigo_curso = F.codigo_curso
+    JOIN BASADOS_EN_DATOS.BI_Dim_Tiempo T 
+        ON YEAR(F.fecha) = T.anio AND MONTH(F.fecha) = T.mes
+    WHERE EF.nota IS NOT NULL
+    GROUP BY 
+        T.id_tiempo, 
+        C.id_sede, 
+        C.codigo_curso;
+END;
 GO
 
 
@@ -269,4 +525,46 @@ FROM BASADOS_EN_DATOS.BI_Hecho_Inscripcion h
 JOIN BASADOS_EN_DATOS.BI_Dim_Sede sede ON h.id_sede = sede.id_sede
 JOIN BASADOS_EN_DATOS.BI_Dim_Tiempo tiempo ON h.id_tiempo = tiempo.id_tiempo
 GROUP BY sede.nombre, tiempo.anio, tiempo.mes;
+GO
+
+-- VIEW 3: Desempenio cursada por sede
+GO
+CREATE OR ALTER VIEW BASADOS_EN_DATOS.BI_DesempenioCursada_PorSede AS
+SELECT 
+    S.nombre AS sede,
+    T.anio AS anio,
+    CAST(
+        SUM(CASE 
+                WHEN H.nota_promedio_modulos >= 4 AND H.nota_tp >= 4 THEN 1 ELSE 0 
+            END) * 100.0 /
+        NULLIF(COUNT(*), 0)
+    AS DECIMAL(5,2)) AS porcentaje_aprobacion
+FROM BASADOS_EN_DATOS.BI_Hecho_Cursada H
+JOIN BASADOS_EN_DATOS.BI_Dim_Sede S 
+    ON H.id_sede = S.id_sede
+JOIN BASADOS_EN_DATOS.BI_Dim_Tiempo T 
+    ON H.id_tiempo = T.id_tiempo
+GROUP BY 
+    S.nombre, 
+    T.anio;
+GO
+
+-- VIEW 4: Tiempo promedio final
+GO
+CREATE OR ALTER VIEW BASADOS_EN_DATOS.BI_TiempoPromedio_FinalizacionCurso AS
+SELECT 
+    CAT.categoria AS categoria_curso,
+    YEAR(C.fecha_inicio) AS anio_inicio,
+    AVG(DATEDIFF(DAY, C.fecha_inicio, F.fecha)) AS promedio_dias_finalizacion
+FROM BASADOS_EN_DATOS.Curso C
+JOIN BASADOS_EN_DATOS.Categoria CAT 
+    ON C.id_categoria = CAT.id_categoria
+JOIN BASADOS_EN_DATOS.Final F 
+    ON F.codigo_curso = C.codigo_curso
+JOIN BASADOS_EN_DATOS.Evaluacion_Final EF 
+    ON EF.id_final = F.id_final
+WHERE EF.nota >= 4   -- Solo los alumnos que aprobaron el final
+GROUP BY 
+    CAT.categoria, 
+    YEAR(C.fecha_inicio);
 GO
