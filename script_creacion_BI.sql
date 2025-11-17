@@ -568,3 +568,43 @@ GROUP BY
     CAT.categoria, 
     YEAR(C.fecha_inicio);
 GO
+
+-- VIEW 5: Nota promedio finales
+GO
+CREATE VIEW BASADOS_EN_DATOS.BI_NotaPromedio_Final AS
+SELECT 
+    t.cuatrimestre AS semestre,
+    ra.descripcion AS rango_etario,
+    cc.categoria AS categoria_curso,
+    AVG(f.nota) AS nota_promedio_final
+    FROM BASADOS_EN_DATOS.BI_Hechos_Final f
+    JOIN BASADOS_EN_DATOS.BI_Dim_Tiempo t ON f.id_tiempo = t.id_tiempo
+    JOIN BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Alumno ra ON f.id_rango_etario_alumno = ra.id_rango_etario_alumno
+    JOIN BASADOS_EN_DATOS.BI_Dim_Categoria cc ON f.id_categoria = cc.id_categoria
+    GROUP BY t.cuatrimestre,ra.descripcion,cc.categoria;
+GO
+
+-- VIEW 6: Tasa de ausentismo a finales por semestre por sede
+GO
+CREATE OR ALTER VIEW BASADOS_EN_DATOS.BI_TasaAusentismo_Final AS
+SELECT  
+    s.nombre AS sede,
+    t.anio,
+    t.cuatrimestre AS semestre,
+
+    COUNT(DISTINCT i.legajo) AS inscriptos,
+    COUNT(CASE WHEN ef.presente = 0 THEN 1 END) AS ausentes,
+
+    CASE 
+        WHEN COUNT(DISTINCT i.legajo) = 0 THEN 0
+        ELSE CAST(COUNT(CASE WHEN ef.presente = 0 THEN 1 END) AS FLOAT) / COUNT(DISTINCT i.legajo)
+    END AS tasa_ausentismo
+
+FROM BASADOS_EN_DATOS.Final f
+JOIN BASADOS_EN_DATOS.Curso c ON f.codigo_curso = c.codigo_curso
+JOIN BASADOS_EN_DATOS.Sede s  ON c.id_sede = s.id_sede
+JOIN BASADOS_EN_DATOS.BI_Dim_Tiempo t ON YEAR(f.fecha) = t.anio AND MONTH(f.fecha) = t.mes
+LEFT JOIN BASADOS_EN_DATOS.Inscripciones_Final i  ON f.id_final = i.id_final
+LEFT JOIN BASADOS_EN_DATOS.Evaluacion_Final ef ON f.id_final = ef.id_final
+GROUP BY  s.nombre,t.anio,t.cuatrimestre;
+GO
