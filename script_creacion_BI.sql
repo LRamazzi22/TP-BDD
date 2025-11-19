@@ -1,7 +1,12 @@
--- DECISIONES:
+-- DECISIONES: no consideramos al semestre en la dimnension tiempo, en su lugar utilizamos el cuatrimestre
+-- Se decidió calcular los indicadores clave (porcentaje de aprobación, tasa de morosidad, ausentismo, etc.)
+ --directamente en las vistas, para asegurar que siempre reflejen los datos más actualizados y evitar
+ -- inconsistencias por cálculos previos.
+-- En los rankings (por ejemplo, top 3 categorías), se utilizó TOP N WITH TIES para incluir todos los casos 
+-- empatados en el último puesto, asegurando un análisis justo
 
 --COMENTARIOS : EN LA VIEW 1 (TOP 3 CATEGORIAS/TURNOS SOLICITADOS), AL ESTAR EMPATADOS EN EL PRIMER PUESTO CON 90 INSCRIPCIONES DEVUELVE 4 REGISTROS EN LUGAR DE 3
---              CREO QUE ESTA BIEN, DEBERIA CHEQUEARLO MEJOR
+
 USE [GD2C2025]
 GO
 
@@ -257,7 +262,7 @@ GO
 
 -- SP Dim Sede
 GO
-CREATE PROCEDURE BASADOS_EN_DATOS.BI_Migrar_Dim_Sede
+CREATE OR ALTER PROCEDURE BASADOS_EN_DATOS.BI_Migrar_Dim_Sede
 AS
 BEGIN
     INSERT INTO BASADOS_EN_DATOS.BI_Dim_Sede (id_sede, nombre, localidad, provincia)
@@ -274,7 +279,7 @@ GO
 
 -- SP Dim Categoria
 GO
-CREATE PROCEDURE BASADOS_EN_DATOS.BI_Migrar_Dim_Categoria
+CREATE OR ALTER PROCEDURE BASADOS_EN_DATOS.BI_Migrar_Dim_Categoria
 AS
 BEGIN
     INSERT INTO BASADOS_EN_DATOS.BI_Dim_Categoria (id_categoria, categoria)
@@ -286,7 +291,7 @@ GO
 
 -- SP Dim Turno
 GO
-CREATE PROCEDURE BASADOS_EN_DATOS.BI_Migrar_Dim_Turno
+CREATE OR ALTER PROCEDURE BASADOS_EN_DATOS.BI_Migrar_Dim_Turno
 AS
 BEGIN
     INSERT INTO BASADOS_EN_DATOS.BI_Dim_Turno (id_turno, turno)
@@ -352,7 +357,7 @@ EXEC BASADOS_EN_DATOS.BI_Migrar_Dimensiones
 
 -- SP Hechos Inscripcion
 GO
-CREATE PROCEDURE BASADOS_EN_DATOS.BI_Migrar_Hecho_Inscripcion
+CREATE OR ALTER PROCEDURE BASADOS_EN_DATOS.BI_Migrar_Hecho_Inscripcion
 AS
 BEGIN
     INSERT INTO BASADOS_EN_DATOS.BI_Hecho_Inscripcion (
@@ -675,7 +680,7 @@ GO
 
 -- VIEW 5: Nota promedio finales
 GO
-CREATE VIEW BASADOS_EN_DATOS.BI_NotaPromedio_Final AS
+CREATE OR ALTER VIEW BASADOS_EN_DATOS.BI_NotaPromedio_Final AS
 SELECT 
     t.cuatrimestre AS semestre,
     ra.descripcion AS rango_etario,
@@ -736,8 +741,6 @@ GROUP BY t.anio, t.mes;
 GO
 
 -- VIEW 9: Top 3 categorias con mayores ingresos por sede y año
--- ...existing code...
-
 CREATE OR ALTER VIEW BASADOS_EN_DATOS.BI_TopIngresos_Categoria AS
 SELECT sede, anio, categoria, total_ingresos
 FROM (
