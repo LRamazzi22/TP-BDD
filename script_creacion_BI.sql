@@ -5,7 +5,12 @@
 -- En los rankings (por ejemplo, top 3 categorías), se utilizó TOP N WITH TIES para incluir todos los casos 
 -- empatados en el último puesto, asegurando un análisis justo
 
---COMENTARIOS : EN LA VIEW 1 (TOP 3 CATEGORIAS/TURNOS SOLICITADOS), AL ESTAR EMPATADOS EN EL PRIMER PUESTO CON 90 INSCRIPCIONES DEVUELVE 4 REGISTROS EN LUGAR DE 3
+/*
+En el modelo BI se separaron Hecho_Factura y Hecho_Pago porque cada tabla representa un evento distinto del proceso financiero y alimenta vistas analíticas diferentes. La emisión de una factura define el monto facturado y su estado de pago, mientras que el registro de un pago permite analizar cuándo se cobra efectivamente y si ocurre fuera de término.
+
+Esta separación evita mezclar métricas incompatibles y permite calcular indicadores específicos, como el porcentaje de pagos fuera de término (basado exclusivamente en Hecho_Pago) y la tasa de morosidad (calculada a partir de Hecho_Factura). De esta forma, cada vista trabaja sobre la granularidad correcta y el modelo mantiene coherencia y precisión analítica.
+*/
+
 
 USE [GD2C2025]
 GO
