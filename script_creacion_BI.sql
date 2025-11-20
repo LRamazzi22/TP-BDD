@@ -164,8 +164,8 @@ CREATE TABLE BASADOS_EN_DATOS.BI_Hecho_Cursada(
     id_tiempo INT,
     id_sede INT ,
     id_rango_etario_alumno INT,
-    id_categoria_curso INT,
-    id_turno_curso INT,
+    id_categoria INT,
+    id_turno INT,
     nota_promedio_modulos FLOAT,
     nota_tp INT,
     aprobado INT
@@ -173,8 +173,8 @@ CREATE TABLE BASADOS_EN_DATOS.BI_Hecho_Cursada(
     CONSTRAINT FK_Cursada_Dim_Tiempo FOREIGN KEY(id_tiempo) REFERENCES BASADOS_EN_DATOS.BI_Dim_Tiempo(id_tiempo),
     CONSTRAINT FK_Cursada_Dim_Sede FOREIGN KEY(id_sede) REFERENCES BASADOS_EN_DATOS.BI_Dim_Sede(id_sede),
     CONSTRAINT FK_Cursada_Dim_Rango_Etario_Alumno FOREIGN KEY(id_rango_etario_alumno) REFERENCES BASADOS_EN_DATOS.BI_Dim_Rango_Etario_Alumno(id_rango_etario_alumno),
-    CONSTRAINT FK_Cursada_Dim_Categoria_Curso FOREIGN KEY(id_categoria_curso) REFERENCES BASADOS_EN_DATOS.BI_Dim_Categoria(id_categoria),
-    CONSTRAINT FK_Cursada_Dim_Turno_Curso FOREIGN KEY(id_turno_curso) REFERENCES BASADOS_EN_DATOS.BI_Dim_Turno(id_turno)
+    CONSTRAINT FK_Cursada_Dim_Categoria FOREIGN KEY(id_categoria) REFERENCES BASADOS_EN_DATOS.BI_Dim_Categoria(id_categoria),
+    CONSTRAINT FK_Cursada_Dim_Turno FOREIGN KEY(id_turno) REFERENCES BASADOS_EN_DATOS.BI_Dim_Turno(id_turno)
 )
 
 -- Tabla: Hechos Final
