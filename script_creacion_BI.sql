@@ -413,8 +413,10 @@ BEGIN
         id_tiempo_fin,
         id_sede,
         id_rango_etario_alumno,
-        id_categoria_curso,
-        id_turno_curso,
+        id_categoria,
+        id_turno,
+        nota_promedio_modulos,
+        nota_tp,
         aprobado
     )
     SELECT
